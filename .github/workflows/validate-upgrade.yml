@@ -1,7 +1,7 @@
 name: Validate SmartRAM Upgrade
 on:
   push:
-    branches: [ improve-storage-dashboard ]
+    branches: [ improve-storage-dashboard, dashboard-storage-polish ]
 jobs:
   validate:
     runs-on: windows-latest
