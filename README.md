@@ -18,3 +18,11 @@ dotnet publish SmartRAM/SmartRAM.csproj -c Release -r win-x64 --self-contained t
 ```
 
 Or open **Actions → Windows Build → Run workflow** and download the `SmartRAM-Windows-x64` artifact.
+
+
+## v0.4 hardening
+- Added system-drive free-space percentage and logical CPU detection.
+- Refuses pagefile recommendations when system storage is critically low.
+- Enforces 4–64 GB safety bounds and preserves at least 10 GB / 10% system-drive reserve.
+- Pagefile application now attempts immediate rollback if configuration writing fails.
+- Recommendations use measured storage speed more consistently.
