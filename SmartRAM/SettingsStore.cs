@@ -1,3 +1,4 @@
+using System.IO;
 using System.Text.Json;
 namespace SmartRAM;
 public record SmartRamSettings(bool Enabled,bool StartWithWindows,bool AutoAnalyze,bool Notifications,bool SafetyMode);
