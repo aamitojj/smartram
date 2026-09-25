@@ -1,3 +1,4 @@
+using System.IO;
 using System.Text.Json;
 namespace SmartRAM;
 public record BaselineMetrics(DateTime CapturedAt,int Samples,double PeakPhysicalLoad,double AverageCommit,double PeakCommit,double AverageDiskLatency,double AveragePageReads);
