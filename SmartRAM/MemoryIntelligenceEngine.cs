@@ -1,7 +1,10 @@
 using System.Diagnostics;
 namespace SmartRAM;
 public record PressureAssessment(int Score,string Level,string Workload,string Explanation);
+public record SmartRecommendation(string Action,double TargetGb,string Confidence,string Reason);
 public static class MemoryIntelligenceEngine{
+ public static SmartRecommendation Recommend(PcProfile p,PerformanceSnapshot s,double physicalLoad,BenchResult? bench){var a=Assess(s,physicalLoad);if(p.FreePercent<10)return new("Free disk space",0,"High","System drive free space is below the safety threshold.");if(p.RamGb>=32&&a.Score<50)return new("Keep Windows-managed memory",0,"High","Physical memory headroom is sufficient.");if(bench is {ReadMbps:<150}&&a.Score>=50)return new("Prefer a physical RAM/storage upgrade",0,"Medium","Measured storage is relatively slow for paging.");if(a.Score>=50&&p.RamGb<=16&&p.FreeGb>=20){double target=p.RamGb<=4?8:p.RamGb<=8?16:24;target=Math.Min(target,Math.Max(4,Math.Floor(p.FreeGb-10)));return new("Increase virtual-memory headroom",target,bench is null?"Medium":"High",$"Sustained pressure score is {a.Score}/100 and this system has limited physical RAM.");}return new("Monitor — no change yet",0,"Medium",$"Current pressure score is {a.Score}/100; there is not enough evidence for a configuration change.");}
+
  public static PressureAssessment Assess(PerformanceSnapshot s,double physicalLoad){
   int score=0;
   if(physicalLoad>=90)score+=35; else if(physicalLoad>=80)score+=25; else if(physicalLoad>=70)score+=12;
