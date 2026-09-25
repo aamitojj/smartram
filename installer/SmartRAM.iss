@@ -25,8 +25,6 @@ UsePreviousAppDir=yes
 UsePreviousGroup=yes
 UsePreviousTasks=yes
 DirExistsWarning=auto
-[InstallDelete]
-Type: filesandordirs; Name: "{app}\*"
 [Files]
 Source: "..\publish\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 [Icons]
