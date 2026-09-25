@@ -1,7 +1,7 @@
 using System.IO;
 namespace SmartRAM;
 public enum FileSafety { Protected, Review, SafeToClean }
-public record FileItem(string Path,long Bytes,string Category,FileSafety Safety,string Reason);
+public record FileItem(string Path,long Bytes,string Category,FileSafety Safety,string Reason,DateTime CreatedAt,DateTime ModifiedAt,string? DuplicateGroup=null);
 public record StorageScanResult(string Root,IReadOnlyList<FileItem> Files,long TotalBytes){
  public IEnumerable<IGrouping<string,FileItem>> Groups=>Files.GroupBy(x=>x.Category).OrderByDescending(g=>g.Sum(x=>x.Bytes));
  public long SafeBytes=>Files.Where(x=>x.Safety==FileSafety.SafeToClean).Sum(x=>x.Bytes);
@@ -21,8 +21,9 @@ public static class StorageScanner{
  }
  public static async Task<StorageScanResult> ScanAsync(string root,IProgress<string>? progress=null,CancellationToken ct=default)=>await Task.Run(()=>{
   var list=new List<FileItem>();var pending=new Stack<string>();pending.Push(root);
-  while(pending.Count>0){ct.ThrowIfCancellationRequested();var dir=pending.Pop();try{foreach(var d in Directory.EnumerateDirectories(dir)){try{var a=File.GetAttributes(d);if(!a.HasFlag(FileAttributes.ReparsePoint))pending.Push(d);}catch{}}foreach(var file in Directory.EnumerateFiles(dir)){ct.ThrowIfCancellationRequested();try{var i=new FileInfo(file);var s=Safety(file);list.Add(new(file,i.Length,Category(i.Extension),s.Item1,s.Item2));}catch{}}progress?.Report(dir);}catch(UnauthorizedAccessException){}catch(IOException){}}
-  return new(root,list,list.Sum(x=>x.Bytes));},ct);
+  while(pending.Count>0){ct.ThrowIfCancellationRequested();var dir=pending.Pop();try{foreach(var d in Directory.EnumerateDirectories(dir)){try{var a=File.GetAttributes(d);if(!a.HasFlag(FileAttributes.ReparsePoint))pending.Push(d);}catch{}}foreach(var file in Directory.EnumerateFiles(dir)){ct.ThrowIfCancellationRequested();try{var i=new FileInfo(file);var s=Safety(file);list.Add(new(file,i.Length,Category(i.Extension),s.Item1,s.Item2,i.CreationTime,i.LastWriteTime));}catch{}}progress?.Report(dir);}catch(UnauthorizedAccessException){}catch(IOException){}}
+  MarkDuplicates(list,ct); return new StorageScanResult(root,list,list.Sum(x=>x.Bytes));},ct);
+ static void MarkDuplicates(List<FileItem> files,CancellationToken ct){foreach(var sizeGroup in files.Where(x=>x.Bytes>0&&x.Safety!=FileSafety.Protected).GroupBy(x=>x.Bytes).Where(g=>g.Count()>1)){var hashes=new Dictionary<string,List<int>>(StringComparer.OrdinalIgnoreCase);foreach(var item in sizeGroup){ct.ThrowIfCancellationRequested();try{using var fs=File.OpenRead(item.Path);using var sha=System.Security.Cryptography.SHA256.Create();var h=Convert.ToHexString(sha.ComputeHash(fs));if(!hashes.TryGetValue(h,out var idxs))hashes[h]=idxs=new();idxs.Add(files.IndexOf(item));}catch{}}foreach(var pair in hashes.Where(x=>x.Value.Count>1)){var id=pair.Key[..12];foreach(var idx in pair.Value)files[idx]=files[idx] with { DuplicateGroup=id };}}}
  public static bool CanDelete(FileItem item)=>item.Safety!=FileSafety.Protected;
  public static void DeleteToRecycleBin(FileItem item){if(!CanDelete(item))throw new InvalidOperationException("SmartRAM blocked deletion of a protected file.");Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(item.Path,Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);}
 }
