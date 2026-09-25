@@ -1,19 +1,13 @@
-using System.Runtime.InteropServices;
-using System.Windows;
-using System.Windows.Media;
-using System.Windows.Shapes;
-using System.Windows.Threading;
+using System.Runtime.InteropServices; using System.Windows; using System.Windows.Media; using System.Windows.Shapes; using System.Windows.Threading;
 namespace SmartRAM;
-public partial class MainWindow : Window {
- readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromSeconds(1)}; readonly List<double> history=new();
- public MainWindow(){InitializeComponent(); timer.Tick+=(_,_)=>Refresh(); timer.Start(); Refresh();}
- void Refresh(){var m=new MEMORYSTATUSEX(); m.dwLength=(uint)Marshal.SizeOf<MEMORYSTATUSEX>(); if(!GlobalMemoryStatusEx(ref m))return;
- double total=m.ullTotalPhys/1073741824d, avail=m.ullAvailPhys/1073741824d, used=total-avail, commit=m.ullTotalPageFile/1073741824d;
- RamText.Text=$"{total:F1} GB"; UsedText.Text=$"{used:F1} GB"; PressureText.Text=$"{m.dwMemoryLoad}%"; VirtualText.Text=$"{commit:F1} GB";
- history.Add(m.dwMemoryLoad); if(history.Count>90)history.RemoveAt(0); Draw(); StatusText.Text=m.dwMemoryLoad>=85?"High memory pressure — SmartRAM is monitoring":"System memory is within a normal range";
- }
- void Draw(){if(Chart.ActualWidth<2||Chart.ActualHeight<2)return; Chart.Children.Clear(); var p=new Polyline{Stroke=Brushes.DeepSkyBlue,StrokeThickness=3}; for(int i=0;i<history.Count;i++)p.Points.Add(new Point(i*Math.Max(1,Chart.ActualWidth/89),Chart.ActualHeight-(history[i]/100d*Chart.ActualHeight))); Chart.Children.Add(p);}
- void Chart_SizeChanged(object s,SizeChangedEventArgs e)=>Draw(); void Analyze_Click(object s,RoutedEventArgs e)=>Refresh();
- [DllImport("kernel32.dll",SetLastError=true)] static extern bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX lpBuffer);
- [StructLayout(LayoutKind.Sequential,CharSet=CharSet.Auto)] struct MEMORYSTATUSEX{public uint dwLength,dwMemoryLoad;public ulong ullTotalPhys,ullAvailPhys,ullTotalPageFile,ullAvailPageFile,ullTotalVirtual,ullAvailVirtual,ullAvailExtendedVirtual;}
+public partial class MainWindow:Window{
+ readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromSeconds(1)}; readonly List<double> history=new(); PcProfile? profile; BenchResult? bench;
+ public MainWindow(){InitializeComponent();timer.Tick+=(_,_)=>Refresh();timer.Start();Refresh();Loaded+=async(_,_)=>await AnalyzeAsync(false);}
+ void Refresh(){var m=new MEMORYSTATUSEX{dwLength=(uint)Marshal.SizeOf<MEMORYSTATUSEX>()};if(!GlobalMemoryStatusEx(ref m))return;double total=m.ullTotalPhys/1073741824d,used=total-m.ullAvailPhys/1073741824d;RamText.Text=$"{total:F1} GB";UsedText.Text=$"{used:F1} GB";PressureText.Text=$"{m.dwMemoryLoad}%";VirtualText.Text=$"{m.ullTotalPageFile/1073741824d:F1} GB";history.Add(m.dwMemoryLoad);if(history.Count>90)history.RemoveAt(0);Draw();StatusText.Text=m.dwMemoryLoad>=85?"High memory pressure detected":"Live monitoring active";}
+ async Task AnalyzeAsync(bool runBench){AnalyzeButton.IsEnabled=false;BenchmarkButton.IsEnabled=false;StatusText.Text="Detecting hardware and Windows memory configuration…";profile=await Task.Run(SystemProfiler.Scan);if(runBench){StatusText.Text="Benchmarking system storage with a temporary 64 MB file…";bench=await StorageBenchmark.RunAsync();}ShowAnalysis();AnalyzeButton.IsEnabled=true;BenchmarkButton.IsEnabled=true;}
+ void ShowAnalysis(){if(profile is null)return;ProfileText.Text=$"CPU: {profile.Cpu}\nWindows: {profile.Windows}\nRAM: {profile.RamGb:F1} GB\nSystem storage: {profile.DiskModel}\nType: {profile.DiskKind}\nCapacity/free: {profile.DiskGb:F0} / {profile.FreeGb:F0} GB\nPagefile: {profile.PageFile}"+(bench is null?"":$"\nBenchmark: {bench.ReadMbps:F0} MB/s read • {bench.WriteMbps:F0} MB/s write");var r=RecommendationEngine.Build(profile,bench);RecommendationTitle.Text=r.Title;RecommendationText.Text=r.Detail;StatusText.Text=bench is null?"PC analysis complete — run storage benchmark for a stronger recommendation.":"Analysis and storage benchmark complete.";}
+ void Draw(){if(Chart.ActualWidth<2||Chart.ActualHeight<2)return;Chart.Children.Clear();var p=new Polyline{Stroke=Brushes.DeepSkyBlue,StrokeThickness=3};for(int i=0;i<history.Count;i++)p.Points.Add(new Point(i*Math.Max(1,Chart.ActualWidth/89),Chart.ActualHeight-history[i]/100d*Chart.ActualHeight));Chart.Children.Add(p);}
+ void Chart_SizeChanged(object s,SizeChangedEventArgs e)=>Draw(); async void Analyze_Click(object s,RoutedEventArgs e)=>await AnalyzeAsync(false); async void Benchmark_Click(object s,RoutedEventArgs e)=>await AnalyzeAsync(true);
+ [DllImport("kernel32.dll",SetLastError=true)]static extern bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX x);
+ [StructLayout(LayoutKind.Sequential)]struct MEMORYSTATUSEX{public uint dwLength,dwMemoryLoad;public ulong ullTotalPhys,ullAvailPhys,ullTotalPageFile,ullAvailPageFile,ullTotalVirtual,ullAvailVirtual,ullAvailExtendedVirtual;}
 }
