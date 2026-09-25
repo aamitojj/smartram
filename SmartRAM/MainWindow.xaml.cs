@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices; using System.Windows; using System.Windows.Media; using System.Windows.Shapes; using System.Windows.Threading;
 namespace SmartRAM;
 public partial class MainWindow:Window{
