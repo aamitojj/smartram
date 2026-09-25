@@ -3,7 +3,7 @@ using System.Security.Cryptography;
 namespace SmartRAM;
 public enum FileSafety { Protected, Review, SafeToClean }
 public record FileItem(string Path,long Bytes,string Category,FileSafety Safety,string Reason,DateTime CreatedAt,DateTime ModifiedAt,bool CloudOnly=false,string? DuplicateGroup=null);
-public record ScanProgress(long Files,long Bytes,long Folders,long Skipped,string Phase,string Current);
+public record ScanProgress(long Files,long Bytes,long Folders,long Skipped,string Phase,string Current,double Percent);
 public record StorageScanResult(string Root,IReadOnlyList<FileItem> Files,long TotalBytes,long Skipped){
  public IEnumerable<IGrouping<string,FileItem>> Groups=>Files.GroupBy(x=>x.Category).OrderByDescending(g=>g.Sum(x=>x.Bytes));
  public long SafeBytes=>Files.Where(x=>x.Safety==FileSafety.SafeToClean&&!x.CloudOnly).Sum(x=>x.Bytes);
@@ -25,19 +25,19 @@ public static class StorageScanner{
   return(FileSafety.Review,"User review required");
  }
  static bool Cloud(FileAttributes a)=>a.HasFlag(FileAttributes.Offline)||((int)a&0x00040000)!=0||((int)a&0x00400000)!=0;
- public static async Task<StorageScanResult> ScanAsync(string root,IProgress<ScanProgress>? progress=null,CancellationToken ct=default,HashSet<string>? categories=null,long minBytes=0,long maxBytes=long.MaxValue)=>await Task.Run(()=>{
-  var list=new List<FileItem>();var pending=new Stack<string>();pending.Push(root);long files=0,bytes=0,folders=0,skipped=0;
-  while(pending.Count>0){ct.ThrowIfCancellationRequested();var dir=pending.Pop();folders++;try{
+ public static async Task<StorageScanResult> ScanAsync(string root,IProgress<ScanProgress>? progress=null,CancellationToken ct=default,HashSet<string>? categories=null,long minBytes=0,long maxBytes=long.MaxValue,ManualResetEventSlim? pause=null)=>await Task.Run(()=>{
+  var list=new List<FileItem>();var pending=new Stack<string>();pending.Push(root);long files=0,bytes=0,seenBytes=0,folders=0,skipped=0;long usedBytes=1;try{var d=new DriveInfo(Path.GetPathRoot(root)!);usedBytes=Math.Max(1,d.TotalSize-d.AvailableFreeSpace);}catch{}
+  while(pending.Count>0){ct.ThrowIfCancellationRequested();pause?.Wait(ct);var dir=pending.Pop();folders++;try{
    foreach(var d in Directory.EnumerateDirectories(dir)){ct.ThrowIfCancellationRequested();try{if(!File.GetAttributes(d).HasFlag(FileAttributes.ReparsePoint))pending.Push(d);else skipped++;}catch{skipped++;}}
-   foreach(var file in Directory.EnumerateFiles(dir)){ct.ThrowIfCancellationRequested();try{var i=new FileInfo(file);var attrs=i.Attributes;var cloud=Cloud(attrs);var cat=Category(i.Extension);if(i.Length<minBytes||i.Length>maxBytes||(categories is not null&&categories.Count>0&&!categories.Contains(cat)))continue;var s=Safety(file,cloud);list.Add(new(file,i.Length,cat,s.Item1,s.Item2,i.CreationTime,i.LastWriteTime,cloud));files++;bytes+=i.Length;}catch{skipped++;}}
-   progress?.Report(new(files,bytes,folders,skipped,"Scanning",dir));
+   foreach(var file in Directory.EnumerateFiles(dir)){ct.ThrowIfCancellationRequested();pause?.Wait(ct);try{var i=new FileInfo(file);seenBytes+=Math.Max(0,i.Length);var attrs=i.Attributes;var cloud=Cloud(attrs);var cat=Category(i.Extension);if(i.Length<minBytes||i.Length>maxBytes||(categories is not null&&categories.Count>0&&!categories.Contains(cat)))continue;var s=Safety(file,cloud);list.Add(new(file,i.Length,cat,s.Item1,s.Item2,i.CreationTime,i.LastWriteTime,cloud));files++;bytes+=i.Length;}catch{skipped++;}}
+   progress?.Report(new(files,bytes,folders,skipped,"Scanning files",dir,Math.Min(99,seenBytes*100d/usedBytes)));
   }catch(UnauthorizedAccessException){skipped++;}catch(IOException){skipped++;}}
-  MarkDuplicates(list,ct,progress,ref skipped);return new StorageScanResult(root,list,list.Sum(x=>x.Bytes),skipped);},ct);
- static void MarkDuplicates(List<FileItem> files,CancellationToken ct,IProgress<ScanProgress>? progress,ref long skipped){
+  MarkDuplicates(list,ct,progress,ref skipped,pause);progress?.Report(new(files,bytes,folders,skipped,"Complete",root,100));return new StorageScanResult(root,list,list.Sum(x=>x.Bytes),skipped);},ct);
+ static void MarkDuplicates(List<FileItem> files,CancellationToken ct,IProgress<ScanProgress>? progress,ref long skipped,ManualResetEventSlim? pause){
   var candidates=files.Select((f,i)=>(f,i)).Where(x=>x.f.Bytes>0&&!x.f.CloudOnly&&x.f.Safety!=FileSafety.Protected).GroupBy(x=>x.f.Bytes).Where(g=>g.Count()>1).ToList();long done=0,total=candidates.Sum(g=>g.Count());
   foreach(var group in candidates){var pre=new Dictionary<string,List<(FileItem f,int i)>>(StringComparer.OrdinalIgnoreCase);
-   foreach(var x in group){ct.ThrowIfCancellationRequested();try{var h=HashPrefix(x.f.Path,64*1024,ct);if(!pre.TryGetValue(h,out var l))pre[h]=l=new();l.Add(x);}catch{skipped++;}progress?.Report(new(done++,0,0,skipped,$"Checking duplicates {done}/{total}",x.f.Path));}
-   foreach(var pg in pre.Values.Where(v=>v.Count>1)){var full=new Dictionary<string,List<int>>(StringComparer.OrdinalIgnoreCase);foreach(var x in pg){ct.ThrowIfCancellationRequested();try{var h=HashFile(x.f.Path,ct);if(!full.TryGetValue(h,out var l))full[h]=l=new();l.Add(x.i);}catch{skipped++;}}foreach(var pair in full.Where(x=>x.Value.Count>1)){var id=pair.Key[..12];foreach(var idx in pair.Value)files[idx]=files[idx] with{DuplicateGroup=id};}}
+   foreach(var x in group){ct.ThrowIfCancellationRequested();pause?.Wait(ct);try{var h=HashPrefix(x.f.Path,64*1024,ct);if(!pre.TryGetValue(h,out var l))pre[h]=l=new();l.Add(x);}catch{skipped++;}done++;progress?.Report(new(done,0,0,skipped,"Checking duplicates",x.f.Path,total==0?100:done*100d/total));}
+   foreach(var pg in pre.Values.Where(v=>v.Count>1)){var full=new Dictionary<string,List<int>>(StringComparer.OrdinalIgnoreCase);foreach(var x in pg){ct.ThrowIfCancellationRequested();pause?.Wait(ct);try{var h=HashFile(x.f.Path,ct);if(!full.TryGetValue(h,out var l))full[h]=l=new();l.Add(x.i);}catch{skipped++;}}foreach(var pair in full.Where(x=>x.Value.Count>1)){var id=pair.Key[..12];foreach(var idx in pair.Value)files[idx]=files[idx] with{DuplicateGroup=id};}}
   }}
  static string HashPrefix(string path,int limit,CancellationToken ct){using var fs=File.Open(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete);using var h=IncrementalHash.CreateHash(HashAlgorithmName.SHA256);var b=new byte[64*1024];int left=limit,n;while(left>0&&(n=fs.Read(b,0,Math.Min(b.Length,left)))>0){ct.ThrowIfCancellationRequested();h.AppendData(b,0,n);left-=n;}return Convert.ToHexString(h.GetHashAndReset());}
  static string HashFile(string path,CancellationToken ct){using var fs=File.Open(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete);using var h=IncrementalHash.CreateHash(HashAlgorithmName.SHA256);var b=new byte[1024*1024];int n;while((n=fs.Read(b,0,b.Length))>0){ct.ThrowIfCancellationRequested();h.AppendData(b,0,n);}return Convert.ToHexString(h.GetHashAndReset());}
