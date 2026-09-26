@@ -23,7 +23,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path release | Out-Null
-          $setup = Get-ChildItem -Path installer -Recurse -File -Filter *.exe | Where-Object { $_.Name -match 'SmartRAM|setup' } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+          $setup = Get-ChildItem -Path installer-output -File -Filter 'SmartRAM-Setup-*.exe' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
           if (-not $setup) { throw "Compiled SmartRAM installer was not found." }
           Copy-Item $setup.FullName "release\SmartRAM-Setup.exe"
       - name: Upload Windows installer
