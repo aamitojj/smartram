@@ -4,8 +4,9 @@ public partial class FileOrganizerWindow:Window{
  CancellationTokenSource? cts;OrganizerPlan? plan;OrganizerRunResult? lastRun;
  public FileOrganizerWindow(){InitializeComponent();}
  string? PickFolder(){var d=new OpenFolderDialog{Multiselect=false};return d.ShowDialog()==true?d.FolderName:null;}
- void Source_Click(object s,RoutedEventArgs e){var p=PickFolder();if(p!=null)SourceBox.Text=p;}
- void Destination_Click(object s,RoutedEventArgs e){var p=PickFolder();if(p!=null)DestinationBox.Text=p;}
+ void ResetTaskPreview(){cts?.Cancel();plan=null;lastRun=null;PreviewGrid.ItemsSource=null;Progress.Value=0;RunButton.IsEnabled=false;UndoButton.IsEnabled=false;SummaryText.Text="New task ready. Click 1 · Preview to load the files for this task.";StatusText.Text="Previous task cleared from the screen. No files were changed by clearing the view.";}
+ void Source_Click(object s,RoutedEventArgs e){var p=PickFolder();if(p!=null){SourceBox.Text=p;ResetTaskPreview();}}
+ void Destination_Click(object s,RoutedEventArgs e){var p=PickFolder();if(p!=null){DestinationBox.Text=p;ResetTaskPreview();}}
  OrganizerStructure Structure()=>StructureBox.SelectedIndex switch{1=>OrganizerStructure.YearMonthType,2=>OrganizerStructure.YearMonth,3=>OrganizerStructure.TypeOnly,4=>OrganizerStructure.DeviceYearMonth,_=>OrganizerStructure.TypeYearMonth};
  OrganizerDateSource DateSource()=>DateBox.SelectedIndex switch{1=>OrganizerDateSource.Created,2=>OrganizerDateSource.Modified,_=>OrganizerDateSource.BestAvailable};
  OrganizerAction Action()=>CopyRadio.IsChecked==true?OrganizerAction.Copy:OrganizerAction.Move;
