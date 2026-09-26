@@ -6,8 +6,8 @@ jobs:
   validate:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '8.0.x'
       - run: dotnet restore SmartRAM/SmartRAM.csproj
@@ -18,3 +18,18 @@ jobs:
       - name: Compile installer
         shell: pwsh
         run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer\SmartRAM.iss'
+
+      - name: Stage downloadable installer
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path release | Out-Null
+          $setup = Get-ChildItem -Path installer -Recurse -File -Filter *.exe | Where-Object { $_.Name -match 'SmartRAM|setup' } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+          if (-not $setup) { throw "Compiled SmartRAM installer was not found." }
+          Copy-Item $setup.FullName "release\SmartRAM-Setup.exe"
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: SmartRAM-Windows-Installer
+          path: release/SmartRAM-Setup.exe
+          if-no-files-found: error
+          retention-days: 30
