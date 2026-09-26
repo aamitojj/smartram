@@ -28,11 +28,11 @@ public static class StorageBenchmark {
 public record Recommendation(string Title,string Detail,double SuggestedGb);
 public static class RecommendationEngine {
  public static Recommendation Build(PcProfile p,BenchResult? b){
-  if(p.FreePercent<10)return new("Free disk space first","System drive has less than 10% free space. SmartRAM will not recommend a larger pagefile until more storage is available.",0);
+  if(p.FreePercent<10 && p.FreeGb<8)return new("SmartRAM active · storage protected","SmartRAM monitoring remains active. Free storage is critically low, so SmartRAM will keep the current Windows pagefile instead of consuming essential system space.",0);
   if(p.RamGb>=32)return new("Windows-managed memory recommended","This PC already has substantial physical RAM. SmartRAM recommends monitoring first and changing virtual memory only if measured commit pressure requires it.",0);
-  double target=p.RamGb<=4?Math.Min(16,p.FreeGb*.10):p.RamGb<=8?Math.Min(24,p.FreeGb*.12):Math.Min(16,p.FreeGb*.08);
+  double reserve=Math.Max(6,Math.Min(15,p.DiskGb*.05)); double safeAdditional=Math.Max(0,p.FreeGb-reserve); double ideal=p.RamGb<=4?12:p.RamGb<=8?16:16; double target=Math.Min(ideal,p.PageFileGb+safeAdditional);
   if(b is {ReadMbps:<150})return new("Hardware upgrade preferred","Storage appears relatively slow for heavy paging. Keep Windows pagefile enabled; additional physical RAM is likely the better upgrade.",0);
-  if(target<4)return new("Keep Windows defaults","Free storage is too limited for SmartRAM to recommend a larger SSD-backed allocation safely.",0);
-  return new("Good candidate for adaptive virtual memory",$"Based on {p.RamGb:F0} GB RAM, {p.DiskKind}, {p.FreeGb:F0} GB free storage{(b is null?"":$" and measured {b.ReadMbps:F0} MB/s sequential read")}, SmartRAM can test up to about {target:F0} GB of virtual-memory capacity. This increases memory headroom, not physical RAM speed.",Math.Round(target));
+  if(target<=p.PageFileGb+0.5)return new("SmartRAM active · keep current pagefile",$"Monitoring and memory intelligence remain active. SmartRAM is preserving about {reserve:F0} GB for Windows, so the existing {p.PageFileGb:F1} GB pagefile is kept.",0);
+  return new("Good candidate for adaptive virtual memory",$"Based on {p.RamGb:F0} GB RAM, {p.DiskKind}, {p.FreeGb:F0} GB free storage{(b is null?"":$" and measured {b.ReadMbps:F0} MB/s sequential read")}, SmartRAM can safely target about {target:F0} GB of pagefile capacity while preserving about {reserve:F0} GB for Windows. This can improve memory headroom for demanding apps, but it does not turn storage into physical RAM.",Math.Round(target));
  }
 }
