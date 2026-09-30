@@ -1,5 +1,5 @@
 using System.Windows;
-namespace RED RAM;
+namespace SmartRAM;
 public partial class DiskRecoveryWindow:Window{
  CancellationTokenSource? cts;DiskRecoveryAssessment? assessment;
  public DiskRecoveryWindow(){InitializeComponent();DriveBox.ItemsSource=DiskRecoveryEngine.CandidateDrives();if(DriveBox.Items.Count>0)DriveBox.SelectedIndex=0;}
