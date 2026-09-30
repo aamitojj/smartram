@@ -1,5 +1,5 @@
 using System.Diagnostics;using System.IO;using System.Runtime.InteropServices;using System.Windows;using System.Windows.Controls;using System.Windows.Input;
-namespace RED RAM;
+namespace SmartRAM;
 public partial class StorageWindow:Window{
  CancellationTokenSource? cts;readonly ManualResetEventSlim pauseGate=new(true);StorageScanResult? result;List<FileRow> visible=new();DateTime scanStarted;DateTime lastProgress=DateTime.MinValue;string? lastViewKey;
  public StorageWindow(){InitializeComponent();DriveBox.ItemsSource=DriveInfo.GetDrives().Where(d=>d.IsReady).Select(d=>$"{d.Name}  {d.VolumeLabel}  {d.AvailableFreeSpace/1073741824d:F0} GB free").ToList();DriveBox.SelectedIndex=0;}
