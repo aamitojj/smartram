@@ -1,6 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices; using System.Windows; using System.Windows.Media; using System.Windows.Shapes; using System.Windows.Threading;
-namespace RED RAM;
+namespace SmartRAM;
 public partial class MainWindow:Window{
  readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromSeconds(1)}; readonly List<double> history=new(); readonly List<double> availableHistory=new(); readonly List<double> pagingHistory=new(); PcProfile? profile; BenchResult? bench; PerformanceMonitorService? perf; SmartRamSettings settings=SettingsStore.Load(); bool initializing=true; readonly BaselineSession baseline=new(); readonly MeasurementSession impact=new(); bool measuringAfter; int processRefresh;
  public MainWindow(){InitializeComponent();try{perf=new PerformanceMonitorService();}catch{} timer.Tick+=(_,_)=>Refresh();timer.Start();StartupCheck.IsChecked=settings.StartWithWindows;UpdateSmartRamControls();initializing=false;Refresh();Loaded+=async(_,_)=>await AnalyzeAsync(false);}
