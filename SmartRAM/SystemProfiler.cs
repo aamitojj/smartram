@@ -28,11 +28,15 @@ public static class StorageBenchmark {
 public record Recommendation(string Title,string Detail,double SuggestedGb);
 public static class RecommendationEngine {
  public static Recommendation Build(PcProfile p,BenchResult? b){
-  if(p.FreePercent<10 && p.FreeGb<8)return new("SmartRAM active · storage protected","SmartRAM monitoring remains active. Free storage is critically low, so SmartRAM will keep the current Windows pagefile instead of consuming essential system space.",0);
+  PagefileTargetInfo? t=null;try{t=VirtualMemoryManager.TargetInfo();}catch{}
+  double capacity=t?.CapacityGb??p.DiskGb,free=t?.FreeGb??p.FreeGb,current=t?.CurrentAllocatedGb??p.PageFileGb,reserve=t?.ReserveGb??Math.Max(10,capacity*.10);
+  string root=t?.Root??"system drive";
+  if(t is {ConfiguredEntries:>1})return new("Review multiple pagefiles","SmartRAM detected multiple configured pagefiles. Monitoring remains active, but automatic virtual-memory changes are blocked to avoid replacing an advanced Windows configuration.",0);
+  if(free<8)return new("SmartRAM active · storage protected",$"SmartRAM monitoring remains active. Free storage on the pagefile drive {root} is critically low, so SmartRAM will keep the current Windows pagefile.",0);
   if(p.RamGb>=32)return new("Windows-managed memory recommended","This PC already has substantial physical RAM. SmartRAM recommends monitoring first and changing virtual memory only if measured commit pressure requires it.",0);
-  double reserve=Math.Max(6,Math.Min(15,p.DiskGb*.05)); double safeAdditional=Math.Max(0,p.FreeGb-reserve); double ideal=p.RamGb<=4?12:(p.RamGb<=8?16:16); double target=Math.Min(ideal,p.PageFileGb+safeAdditional);
+  double safeTarget=Math.Max(0,current+free-reserve);double ideal=p.RamGb<=4?12:16;double target=Math.Min(ideal,safeTarget);
   if(b is {ReadMbps:<150})return new("Hardware upgrade preferred","Storage appears relatively slow for heavy paging. Keep Windows pagefile enabled; additional physical RAM is likely the better upgrade.",0);
-  if(target<=p.PageFileGb+0.5)return new("SmartRAM active · keep current pagefile",$"Monitoring and memory intelligence remain active. SmartRAM is preserving about {reserve:F0} GB for Windows, so the existing {p.PageFileGb:F1} GB pagefile is kept.",0);
-  return new("Good candidate for adaptive virtual memory",$"Based on {p.RamGb:F0} GB RAM, {p.DiskKind}, {p.FreeGb:F0} GB free storage{(b is null?"":$" and measured {b.ReadMbps:F0} MB/s sequential read")}, SmartRAM can safely target about {target:F0} GB of pagefile capacity while preserving about {reserve:F0} GB for Windows. This can improve memory headroom for demanding apps, but it does not turn storage into physical RAM.",Math.Round(target));
+  if(target<=current+0.5)return new("SmartRAM active · keep current pagefile",$"Monitoring and memory intelligence remain active. SmartRAM is preserving about {reserve:F0} GB on {root}, so the existing pagefile is kept.",0);
+  return new("Good candidate for adaptive virtual memory",$"Based on {p.RamGb:F0} GB RAM and the actual pagefile drive {root} with {free:F0} GB currently free, SmartRAM can safely target about {target:F0} GB of pagefile capacity while preserving about {reserve:F0} GB for Windows. This can improve memory headroom for demanding apps, but it does not turn storage into physical RAM.",Math.Round(target));
  }
 }
