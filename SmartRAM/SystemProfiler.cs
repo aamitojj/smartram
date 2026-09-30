@@ -20,9 +20,9 @@ public static class SystemProfiler {
 public record BenchResult(double WriteMbps,double ReadMbps);
 public static class StorageBenchmark {
  public static async Task<BenchResult> RunAsync(){
-  var path=Path.Combine(Path.GetTempPath(),"smartram-bench.tmp"); const int size=64*1024*1024; byte[] buf=new byte[1024*1024]; new Random(42).NextBytes(buf);
+  string root;try{root=VirtualMemoryManager.TargetInfo().Root;}catch{root=Path.GetPathRoot(Environment.SystemDirectory)!;}var dir=Path.Combine(root,"SmartRAM-Benchmark");Directory.CreateDirectory(dir);var path=Path.Combine(dir,$"smartram-bench-{Environment.ProcessId}.tmp"); const int size=64*1024*1024; byte[] buf=new byte[1024*1024]; new Random(42).NextBytes(buf);
   var sw=Stopwatch.StartNew(); await using(var fs=new FileStream(path,FileMode.Create,FileAccess.Write,FileShare.None,buf.Length,FileOptions.SequentialScan|FileOptions.WriteThrough)){for(int i=0;i<64;i++)await fs.WriteAsync(buf); await fs.FlushAsync();} sw.Stop(); double w=64/sw.Elapsed.TotalSeconds;
-  sw.Restart(); await using(var fs=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read,buf.Length,FileOptions.SequentialScan)){while(await fs.ReadAsync(buf)>0){}} sw.Stop(); double r=64/sw.Elapsed.TotalSeconds; try{File.Delete(path);}catch{} return new(w,r);
+  sw.Restart(); await using(var fs=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read,buf.Length,FileOptions.SequentialScan)){while(await fs.ReadAsync(buf)>0){}} sw.Stop(); double r=64/sw.Elapsed.TotalSeconds; try{File.Delete(path);Directory.Delete(dir);}catch{} return new(w,r);
  }
 }
 public record Recommendation(string Title,string Detail,double SuggestedGb);
