@@ -32,6 +32,10 @@ jobs:
           $installer = Get-Item "release\RED-RAM-Setup.exe" -ErrorAction Stop
           if ($installer.Length -le 0) { throw "Staged RED RAM installer is empty." }
           Write-Host "Installer verified: $($installer.FullName) ($($installer.Length) bytes)"
-      # Artifact upload is temporarily disabled because the repository/account
-      # artifact quota is full. Build, publish, installer compilation and local
-      # staging are still fully validated by this workflow.
+      - name: Upload RED RAM Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: RED-RAM-Windows-Installer
+          path: release/RED-RAM-Setup.exe
+          if-no-files-found: error
+          retention-days: 7
