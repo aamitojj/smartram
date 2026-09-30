@@ -1,4 +1,4 @@
-name: Validate SmartRAM Upgrade
+name: Validate RED RAM Upgrade
 on:
   push:
     branches: [ improve-storage-dashboard, dashboard-storage-polish, storage-intelligence ]
@@ -23,14 +23,14 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path release | Out-Null
-          $setup = Get-ChildItem -Path installer-output -File -Filter 'SmartRAM-Setup-*.exe' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
-          if (-not $setup) { throw "Compiled SmartRAM installer was not found." }
-          Copy-Item $setup.FullName "release\SmartRAM-Setup.exe"
+          $setup = Get-ChildItem -Path installer-output -File -Filter 'RED-RAM-Setup-*.exe' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+          if (-not $setup) { throw "Compiled RED RAM installer was not found." }
+          Copy-Item $setup.FullName "release\RED-RAM-Setup.exe"
       - name: Verify staged installer
         shell: pwsh
         run: |
-          $installer = Get-Item "release\SmartRAM-Setup.exe" -ErrorAction Stop
-          if ($installer.Length -le 0) { throw "Staged SmartRAM installer is empty." }
+          $installer = Get-Item "release\RED-RAM-Setup.exe" -ErrorAction Stop
+          if ($installer.Length -le 0) { throw "Staged RED RAM installer is empty." }
           Write-Host "Installer verified: $($installer.FullName) ($($installer.Length) bytes)"
       # Artifact upload is temporarily disabled because the repository/account
       # artifact quota is full. Build, publish, installer compilation and local
