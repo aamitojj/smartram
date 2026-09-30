@@ -1,5 +1,5 @@
 using System.IO;using System.Windows;using Microsoft.Win32;
-namespace RED RAM;
+namespace SmartRAM;
 public partial class FileOrganizerWindow:Window{
  CancellationTokenSource? cts;OrganizerPlan? plan;OrganizerRunResult? lastRun;
  public FileOrganizerWindow(){InitializeComponent();lastRun=LoadLastMove();UndoButton.IsEnabled=lastRun is {Moves.Count:>0};if(lastRun is {Moves.Count:>0})StatusText.Text=$"A previous move with {lastRun.Moves.Count:N0} file(s) can still be undone.";}
