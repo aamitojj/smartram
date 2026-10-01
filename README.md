@@ -1,36 +1,37 @@
-# SmartRAM
+# RED RAM
 
-SmartRAM is a Windows memory monitoring and adaptive virtual-memory project.
+RED RAM is a Windows performance, storage and disk-rescue application for everyday PCs, including older and low-RAM machines.
 
-## v0.1 foundation
-- Native Windows physical RAM and memory-pressure monitoring
-- Live 90-second memory-pressure chart
-- Physical RAM, RAM used, memory pressure and commit/virtual capacity dashboard
-- Windows 10/11 WPF application on .NET 8
-- GitHub Actions workflow producing a self-contained Windows x64 executable
+**Product:** Memory Optimizer + PC Health Analyzer + Storage Manager + File Organizer + Virtual Memory Manager + Disk Diagnostic / Rescue / Repair / File Recovery.
+
+The GitHub repository may still be named `smartram`. The product name is **RED RAM**.
+
+## What it does
+
+- Starts monitoring only after **Start RED RAM** (not automatically).
+- Low-memory mode on PCs around 2–4 GB (slower sampling, smaller buffers).
+- Live RAM, commit, paging, disk latency and process pressure.
+- Pagefile analysis with 4–64 GB bounds, free-space reserve, backup and rollback.
+- Storage scan by category, duplicate keepers, safe-to-clean flags.
+- File organizer with undo.
+- Disk rescue Simple Mode: the 13-step automatic workflow (diagnose first, image failing disks, repair only when verified, recover only to another disk).
+- Never formats or initialises a damaged source. Never bypasses BitLocker.
+- Outcomes are explicit: Diagnosed, RefusedUnsafe, VerifiedRepair, Failed, PartialRecovery — a button click is not reported as a successful repair.
 
 ## Safety
-The current build is monitoring-only. It does **not** purge working sets, change the pagefile, edit the registry, or claim SSD storage is physical RAM. System-changing optimization will only be added with backup/rollback and measurable safeguards.
+
+System-changing pagefile edits require analysis, confirmation and administrator permission. Disk metadata writes require a validated backup and a reread. Sessions are stored under `%LocalAppData%\RED RAM`.
 
 ## Build
+
 ```
 dotnet publish SmartRAM/SmartRAM.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true
 ```
 
-Or open **Actions → Windows Build → Run workflow** and download the `SmartRAM-Windows-x64` artifact.
+Or run **Actions → Windows Build**. Current assembly version: 0.9.1.
 
+## Vision coverage
 
-## v0.4 hardening
-- Added system-drive free-space percentage and logical CPU detection.
-- Refuses pagefile recommendations when system storage is critically low.
-- Enforces 4–64 GB safety bounds and preserves at least 10 GB / 10% system-drive reserve.
-- Pagefile application now attempts immediate rollback if configuration writing fails.
-- Recommendations use measured storage speed more consistently.
+Implemented now: monitoring-on-start, low-RAM mode, pagefile manager, storage cleaner/duplicates, organizer, diagnostic + gated NTFS boot/MFT repair, imaging, file carving, Simple/Advanced recovery UI, session reports.
 
-
-## v0.5 diagnostics direction
-SmartRAM now samples Windows performance counters once per second for commit pressure, available memory, Pages/sec, page reads/writes, disk transfer latency and CPU load. This follows Microsoft's guidance that paging counters need context: Pages/sec alone is not proof of insufficient RAM. Product inspiration reviewed includes Microsoft RAMMap's detailed memory visibility, Process Lasso's conservative threshold-driven automation and responsiveness focus, Mem Reduct/winMemoryOptimizer's lightweight monitoring and tray-style automation. SmartRAM deliberately avoids copying their aggressive cache/working-set purge behavior; Windows normally manages working sets and cache itself. The intended differentiator is evidence-based PC profiling, safe pagefile recommendations, measured storage capability, rollback, and before/after impact reporting.
-
-
-## Windows installation and upgrades
-SmartRAM now includes an Inno Setup installer definition and CI installer build. The installer uses a permanent AppId, installs into Program Files, creates Start Menu/optional desktop shortcuts, registers uninstall information, detects an existing SmartRAM installation, reuses its install directory, closes/restarts the app during replacement, and upgrades files in place. User settings and baselines live under LocalAppData and are not part of the application install directory, so an upgrade preserves them. Current installer/application version: 0.8.0. Future releases must keep the same AppId and increment the version metadata.
+Still later work: resumable sparse imaging map UX, physical-disk clone wizard, full deleted-file NTFS enumerator, high-DPI polish, installer version aligned with 0.9.1.
