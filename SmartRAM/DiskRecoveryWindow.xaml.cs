@@ -1,0 +1,186 @@
+using System.IO;
+using System.Text;
+using System.Windows;
+
+namespace SmartRAM;
+
+public partial class DiskRecoveryWindow : Window
+{
+    CancellationTokenSource? cts;
+    DiskRecoveryAssessment? assessment;
+
+    public DiskRecoveryWindow()
+    {
+        InitializeComponent();
+        DriveBox.ItemsSource = DiskRecoveryEngine.CandidateDrives();
+        if (DriveBox.Items.Count > 0) DriveBox.SelectedIndex = 0;
+        SimpleMode.Checked += (_, _) => AdvancedPanel.Visibility = Visibility.Collapsed;
+        SimpleMode.Unchecked += (_, _) => AdvancedPanel.Visibility = Visibility.Visible;
+    }
+
+    async void Scan_Click(object s, RoutedEventArgs e)
+    {
+        if (DriveBox.SelectedItem is not string drive) return;
+        cts?.Cancel();
+        cts = new();
+        SetBusy(true);
+        Status.Text = "Automatic recovery — read-only diagnosis first…";
+        Output.Text = "";
+        try
+        {
+            var progress = new Progress<string>(t => Status.Text = t);
+            var report = await RecoveryOrchestrator.RunAutomaticAsync(drive, progress, cts.Token);
+            assessment = report.Assessment;
+            Headline.Text = $"{report.Drive} · {report.Outcome}";
+            Details.Text = report.Summary;
+            Output.Text = RecoveryOrchestrator.Format(report);
+            RepairButton.IsEnabled = assessment?.CanUseWindowsRepair == true && SimpleMode.IsChecked != true;
+            Status.Text = report.Outcome switch
+            {
+                RecoveryOutcome.VerifiedRepair => "Verified repair. Source was not formatted.",
+                RecoveryOutcome.RefusedUnsafe => "Write refused. Source unchanged.",
+                RecoveryOutcome.Failed => "Repair did not verify. Source left unchanged.",
+                RecoveryOutcome.Cancelled => "Cancelled.",
+                _ => "Diagnosis complete. This is not a verified repair unless the outcome says so."
+            };
+        }
+        catch (OperationCanceledException)
+        {
+            Status.Text = "Cancelled. No further disk changes were made.";
+            Headline.Text = "Cancelled";
+        }
+        catch (Exception ex)
+        {
+            Status.Text = "Stopped safely.";
+            Output.Text = ex.Message;
+        }
+        finally { SetBusy(false); }
+    }
+
+    async void Structure_Click(object s, RoutedEventArgs e)
+    {
+        if (DriveBox.SelectedItem is not string drive) return;
+        cts?.Cancel();
+        cts = new();
+        SetBusy(true);
+        try
+        {
+            var basic = DiskRecoveryEngine.InspectPartitionStructures(drive);
+            var gpt = AdvancedRecoveryEngine.InspectGpt(drive);
+            var mbr = AdvancedRecoveryEngine.InspectMbr(drive);
+            var progress = new Progress<RecoveryProgress>(p => Status.Text = p.Stage);
+            var hits = await AdvancedRecoveryEngine.DeepPartitionScanAsync(drive, progress, cts.Token);
+            var sb = new StringBuilder();
+            sb.AppendLine(basic.Summary);
+            sb.AppendLine(gpt.Evidence);
+            foreach (var p in mbr)
+                sb.AppendLine($"MBR {p.Index}: type 0x{p.Type:X2}, start LBA {p.StartLba}, sectors {p.SectorCount}");
+            foreach (var h in hits)
+                sb.AppendLine($"Candidate: {h.FileSystem} at {h.Offset} · {h.Score}% · {h.Evidence}");
+            Output.Text = sb.ToString();
+            Headline.Text = $"{drive} · partition scan (read-only)";
+            Status.Text = $"Partition analysis complete · {hits.Count} candidate(s) · source unchanged.";
+        }
+        catch (OperationCanceledException) { Status.Text = "Partition scan cancelled."; }
+        finally { SetBusy(false); }
+    }
+
+    void Files_Click(object s, RoutedEventArgs e)
+    {
+        if (DriveBox.SelectedItem is not string drive) return;
+        var dlg = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = "Choose a destination on a DIFFERENT physical disk",
+            Filter = "Recovery destination marker (*.redram)|*.redram",
+            FileName = "Recovered-Files.redram"
+        };
+        if (dlg.ShowDialog() != true) return;
+        var destRoot = Path.GetPathRoot(dlg.FileName);
+        var srcRoot = drive.EndsWith("\\") ? drive : drive + "\\";
+        if (string.Equals(destRoot, srcRoot, StringComparison.OrdinalIgnoreCase))
+        {
+            MessageBox.Show("Recovered files cannot be written back onto the damaged source volume.", "RED RAM");
+            return;
+        }
+        var recoveryFolder = Path.Combine(Path.GetDirectoryName(dlg.FileName)!, "RED-RAM-Recovered-Files");
+        cts?.Cancel();
+        cts = new();
+        SetBusy(true);
+        var p = new Progress<RecoveryProgress>(x => Status.Text = x.Stage);
+        _ = RunFilesAsync(drive, recoveryFolder, p, cts.Token);
+    }
+
+    async Task RunFilesAsync(string drive, string dest, IProgress<RecoveryProgress> p, CancellationToken ct)
+    {
+        try
+        {
+            var r = await DiskRecoveryEngine.DeepRecoverFilesAsync(drive, dest, p, ct);
+            Output.Text = r.Message;
+            Headline.Text = r.Completed ? $"{drive} · partial or completed file recovery" : $"{drive} · file recovery stopped";
+            Status.Text = r.Completed ? "File recovery finished. Check the destination disk." : "Recovery stopped safely.";
+        }
+        finally { SetBusy(false); }
+    }
+
+    void Image_Click(object s, RoutedEventArgs e)
+    {
+        if (DriveBox.SelectedItem is not string drive) return;
+        var dlg = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = "Save RED RAM recovery image on another disk",
+            Filter = "Raw disk image (*.img)|*.img",
+            FileName = $"RED-RAM-{drive.Replace(":", "")}-recovery.img"
+        };
+        if (dlg.ShowDialog() != true) return;
+        cts?.Cancel();
+        cts = new();
+        SetBusy(true);
+        var progress = new Progress<RecoveryProgress>(p => Status.Text = p.Stage);
+        _ = RunImageAsync(drive, dlg.FileName, progress, cts.Token);
+    }
+
+    async Task RunImageAsync(string drive, string path, IProgress<RecoveryProgress> progress, CancellationToken ct)
+    {
+        try
+        {
+            var r = await AdvancedRecoveryEngine.RescueImageAsync(drive, path, progress, ct);
+            Output.Text = r.Message;
+            Headline.Text = r.Completed ? "Image created · source read-only" : "Imaging stopped";
+            Status.Text = r.Completed ? "Recovery image completed. Source remained read-only." : "Imaging stopped safely.";
+        }
+        catch (Exception ex) { Output.Text = ex.Message; Status.Text = "Imaging stopped safely."; }
+        finally { SetBusy(false); }
+    }
+
+    void Cancel_Click(object s, RoutedEventArgs e)
+    {
+        cts?.Cancel();
+        CancelButton.IsEnabled = false;
+        Status.Text = "Stopping safely…";
+    }
+
+    void Repair_Click(object s, RoutedEventArgs e)
+    {
+        if (assessment is null || !assessment.CanUseWindowsRepair) return;
+        if (MessageBox.Show($"Run Windows CHKDSK /f on {assessment.Drive}?\nThis writes filesystem metadata.",
+                "Advanced repair", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+        try { Status.Text = DiskRecoveryEngine.StartWindowsRepair(assessment.Drive).Message; }
+        catch (Exception ex) { MessageBox.Show(ex.Message, "Disk Recovery"); }
+    }
+
+    void SetBusy(bool busy)
+    {
+        ScanButton.IsEnabled = !busy;
+        ImageButton.IsEnabled = !busy;
+        FilesButton.IsEnabled = !busy;
+        StructureButton.IsEnabled = !busy;
+        CancelButton.IsEnabled = busy;
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        cts?.Cancel();
+        cts?.Dispose();
+        base.OnClosed(e);
+    }
+}
