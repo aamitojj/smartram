@@ -97,9 +97,9 @@ public partial class DiskRecoveryWindow : Window
         if (dlg.ShowDialog() != true) return;
         var destRoot = Path.GetPathRoot(dlg.FileName);
         var srcRoot = drive.EndsWith("\\") ? drive : drive + "\\";
-        if (string.Equals(destRoot, srcRoot, StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(destRoot, srcRoot, StringComparison.OrdinalIgnoreCase) || DiskIdentity.SamePhysicalDisk(drive, dlg.FileName))
         {
-            MessageBox.Show("Recovered files cannot be written back onto the damaged source volume.", "RED RAM");
+            MessageBox.Show("Recovered files cannot be written to the same physical disk as the damaged source.", "RED RAM");
             return;
         }
         var recoveryFolder = Path.Combine(Path.GetDirectoryName(dlg.FileName)!, "RED-RAM-Recovered-Files");
@@ -132,6 +132,11 @@ public partial class DiskRecoveryWindow : Window
             FileName = $"RED-RAM-{drive.Replace(":", "")}-recovery.img"
         };
         if (dlg.ShowDialog() != true) return;
+        if (DiskIdentity.SamePhysicalDisk(drive, dlg.FileName))
+        {
+            MessageBox.Show("The image cannot be saved on the same physical disk as the source.", "RED RAM");
+            return;
+        }
         cts?.Cancel();
         cts = new();
         SetBusy(true);

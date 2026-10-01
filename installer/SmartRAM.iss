@@ -4,6 +4,7 @@
 #define MyAppExeName "RedRAM.exe"
 #define MyAppId "{CDE6B25E-3D9D-4A47-9E72-6F918B7A0D31}"
 [Setup]
+; Unsigned installer. Do not claim this package is signed or trusted.
 AppId={{CDE6B25E-3D9D-4A47-9E72-6F918B7A0D31}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
@@ -20,7 +21,7 @@ ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=admin
 UninstallDisplayIcon={app}\{#MyAppExeName}
 CloseApplications=yes
-CloseApplicationsFilter=*.exe,*.dll
+CloseApplicationsFilter=RedRAM.exe,SmartRAM.exe
 RestartApplications=yes
 UsePreviousAppDir=yes
 UsePreviousGroup=yes
