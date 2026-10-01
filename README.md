@@ -35,3 +35,14 @@ Or run **Actions → Windows Build**. Current assembly version: 0.9.1.
 Implemented now: monitoring-on-start, low-RAM mode, pagefile manager, storage cleaner/duplicates, organizer, diagnostic + gated NTFS boot/MFT repair, imaging, file carving, Simple/Advanced recovery UI, session reports.
 
 Still later work: resumable sparse imaging map UX, physical-disk clone wizard, full deleted-file NTFS enumerator, high-DPI polish, installer version aligned with 0.9.1.
+
+
+## Safety actually enforced
+- No format and no initialize of the source.
+- File recovery and imaging refuse a destination on the same volume, and refuse the same physical disk when Windows returns disk extents.
+- NTFS boot/MFT writes run only after a validated backup, and the written bytes are reread.
+- BitLocker is never bypassed.
+- Windows 7 is not supported. The app targets .NET 8 on 64-bit Windows.
+
+## Not yet a finished rescue suite
+GPT repair, physical clone wizard, full directory rebuild, and a results browser are still incomplete. A green build does not prove a damaged disk was repaired.
