@@ -8,6 +8,7 @@ AppId={{CDE6B25E-3D9D-4A47-9E72-6F918B7A0D31}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
+SetupIconFile=..\SmartRAM\Assets\redram.ico
 DefaultDirName={autopf}\RED RAM
 DefaultGroupName=RED RAM
 OutputDir=..\installer-output
