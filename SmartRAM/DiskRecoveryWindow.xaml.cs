@@ -24,7 +24,7 @@ public partial class DiskRecoveryWindow : Window
         cts?.Cancel();
         cts = new();
         SetBusy(true);
-        Status.Text = "Automatic recovery — read-only diagnosis first…";
+        Status.Text = "Looking for a proven repair that does not format the disk…";
         Output.Text = "";
         try
         {
@@ -37,7 +37,7 @@ public partial class DiskRecoveryWindow : Window
             RepairButton.IsEnabled = assessment?.CanUseWindowsRepair == true && SimpleMode.IsChecked != true;
             Status.Text = report.Outcome switch
             {
-                RecoveryOutcome.VerifiedRepair => "Verified repair. Source was not formatted.",
+                RecoveryOutcome.VerifiedRepair => "Metadata restored and verified. Disk was not formatted. If Windows asks to format, click Cancel, then reopen the drive.",
                 RecoveryOutcome.RefusedUnsafe => "Write refused. Source unchanged.",
                 RecoveryOutcome.Failed => "Repair did not verify. Source left unchanged.",
                 RecoveryOutcome.Cancelled => "Cancelled.",

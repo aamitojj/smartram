@@ -9,7 +9,7 @@
   </Grid.RowDefinitions>
   <StackPanel>
     <TextBlock Text="Disk Rescue" Foreground="White" FontSize="30" FontWeight="Bold"/>
-    <TextBlock Text="Simple Mode runs the 13-step safe workflow. RED RAM never formats the source, never bypasses BitLocker, and never reports a click as a verified repair." Foreground="#E7C4C4" TextWrapping="Wrap" Margin="0,5,0,12"/>
+    <TextBlock Text="Simple Mode runs the 13-step safe workflow. RED RAM never formats, initialises, or erases the source. If Windows later says Format disk, click Cancel." Foreground="#E7C4C4" TextWrapping="Wrap" Margin="0,5,0,12"/>
   </StackPanel>
   <WrapPanel Grid.Row="1">
     <ComboBox x:Name="DriveBox" Width="180" Height="36" Margin="0,0,10,8"/>

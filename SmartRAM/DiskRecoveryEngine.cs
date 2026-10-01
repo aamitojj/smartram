@@ -146,7 +146,11 @@ public static class DiskRecoveryEngine {
  }
  public static async Task<DiskRepairResult> ExecuteAutomaticAsync(DiskRecoveryAssessment a,CancellationToken ct){
   var d=Decide(a);
-  if(d.Action==AutoRecoveryAction.RestoreNtfsBoot)return await Task.Run(()=>AutoRepairValidatedNtfsBoot(a.Drive),ct);
+  if(d.Action==AutoRecoveryAction.RestoreNtfsBoot){
+   var boot=await Task.Run(()=>AutoRepairValidatedNtfsBoot(a.Drive),ct);
+   var mft=await Task.Run(()=>AutoRepairValidatedNtfsMft(a.Drive),ct);
+   return new(boot.Started||mft.Started, boot.Message+"\n"+mft.Message+"\nRED RAM did not format this disk. If Windows asks to format it, click Cancel.");
+  }
   if(d.Action==AutoRecoveryAction.RestoreNtfsMft)return await Task.Run(()=>AutoRepairValidatedNtfsMft(a.Drive),ct);
   if(d.Action==AutoRecoveryAction.ReadOnlyScan){var o=await ScanFileSystemAsync(a.Drive,ct);return new(false,"Read-only verification completed.\n\n"+o);}
   if(d.Action==AutoRecoveryAction.ImageFirst)return new(false,"Physical-risk path selected automatically. RED RAM will not write to this disk. Image/clone recovery is required before repair.");
@@ -190,7 +194,7 @@ public static class DiskRecoveryEngine {
   if(unhealthy){problem="Windows reports a warning state for the physical disk containing this volume. Write-based repair is blocked.";confidence=RecoveryConfidence.Low;repair=false;evidence.Add("Hardware warning takes priority over filesystem repair.");}
   else if(bitLockerLocked){problem="The selected volume is BitLocker locked. Repair is blocked until the owner unlocks it with the recovery key or password.";confidence=RecoveryConfidence.High;repair=false;}
   else if(accessible&&!raw){problem="Volume is readable; a non-destructive filesystem scan is appropriate before any repair.";confidence=RecoveryConfidence.High;repair=true;}
-  else if(raw){problem="Filesystem is RAW or unrecognized. RED RAM will not format it or run blind write-based CHKDSK.";confidence=health.Equals("OK",StringComparison.OrdinalIgnoreCase)?RecoveryConfidence.Medium:RecoveryConfidence.Low;repair=false;evidence.Add(rawProbe.Opened?"Native read-only access succeeded; deeper recovery can proceed without formatting.":"RAW/unrecognized filesystems require recovery-first handling because filesystem repair may alter metadata.");}
+  else if(raw){problem="Filesystem is RAW or unrecognized. RED RAM will not format it. It will only restore a proven NTFS backup boot sector or MFT mirror.";confidence=health.Equals("OK",StringComparison.OrdinalIgnoreCase)?RecoveryConfidence.Medium:RecoveryConfidence.Low;repair=false;evidence.Add(rawProbe.Opened?"Native read-only access succeeded; deeper recovery can proceed without formatting.":"RAW/unrecognized filesystems require recovery-first handling because filesystem repair may alter metadata.");}
   else{problem="Volume is inaccessible or not ready.";confidence=RecoveryConfidence.Low;repair=false;}
   var rec=unhealthy?"Stop repeated repair attempts and create an image/clone before deeper recovery.":repair?"Run a read-only Windows filesystem scan. If corruption is confirmed, RED RAM can launch the supported repair step after confirmation.":"Do not format or initialize this drive. Recover or image the source first; write-based repair is blocked by RED RAM.";
   return new DiskRecoveryAssessment(drive,fs,label,cap,free,accessible,health,problem,confidence,string.Join(Environment.NewLine,evidence),rec,repair,bitLockerLocked,mapped.disk);
