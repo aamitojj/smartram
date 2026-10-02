@@ -1,4 +1,4 @@
-using System.Diagnostics;
+using System.Diagnostics;\nusing System.IO;
 using System.Runtime.InteropServices; using System.Windows; using System.Windows.Media; using System.Windows.Shapes; using System.Windows.Threading;
 namespace SmartRAM;
 public partial class MainWindow:Window{
@@ -6,7 +6,7 @@ public partial class MainWindow:Window{
  public MainWindow(){InitializeComponent();try{perf=new PerformanceMonitorService();}catch{} timer.Tick+=(_,_)=>Refresh();timer.Start();StartupCheck.IsChecked=settings.StartWithWindows;MasterButton.Content=settings.Enabled?"RED RAM ACTIVE":"Enable RED RAM";initializing=false;Refresh();Loaded+=async(_,_)=>await AnalyzeAsync(false);}
  void Master_Click(object s,RoutedEventArgs e){settings=settings with{Enabled=!settings.Enabled};SettingsStore.Save(settings);MasterButton.Content=settings.Enabled?"RED RAM ACTIVE":"Enable RED RAM";StatusText.Text=settings.Enabled?"RED RAM ACTIVE — monitoring and intelligence enabled.":"RED RAM PAUSED — Windows remains in control.";}
  void Startup_Changed(object s,RoutedEventArgs e){if(initializing)return;bool on=StartupCheck.IsChecked==true;try{SettingsStore.SetStartup(on);settings=settings with{StartWithWindows=on};SettingsStore.Save(settings);StatusText.Text=on?"RED RAM will start with Windows.":"Windows startup disabled.";}catch(Exception ex){MessageBox.Show(ex.Message,"RED RAM");}}
- void Storage_Click(object s,RoutedEventArgs e){var w=new StorageWindow();w.Show();w.Activate();}
+ async void FullScan_Click(object s,RoutedEventArgs e){FullScanButton.IsEnabled=false;try{await AnalyzeAsync(true);StatusText.Text="Full system scan complete — hardware, memory and storage benchmark refreshed.";}finally{FullScanButton.IsEnabled=true;}}\n void Reports_Click(object s,RoutedEventArgs e){try{var p=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"RED RAM");Directory.CreateDirectory(p);Process.Start(new ProcessStartInfo("explorer.exe",$"\"{p}\""){UseShellExecute=true});}catch(Exception ex){MessageBox.Show(ex.Message,"RED RAM");}}\n void Storage_Click(object s,RoutedEventArgs e){var w=new StorageWindow();w.Show();w.Activate();}
  void Recovery_Click(object s,RoutedEventArgs e){var w=new DiskRecoveryWindow{Owner=this};w.Show();}
  void Organizer_Click(object s,RoutedEventArgs e){var w=new FileOrganizerWindow{Owner=this};w.Show();}
  void MemorySettings_Click(object s,RoutedEventArgs e){try{Process.Start(new ProcessStartInfo("SystemPropertiesPerformance.exe"){UseShellExecute=true});}catch(Exception ex){MessageBox.Show(ex.Message,"RED RAM");}}
