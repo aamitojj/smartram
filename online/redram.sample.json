@@ -1,0 +1,17 @@
+{
+  "update": {
+    "version": "0.9.2",
+    "installerUrl": "https://YOUR-PUBLIC-DOWNLOAD-HOST/RED-RAM-Setup-0.9.2-x64.exe",
+    "sha256": "REPLACE_WITH_INSTALLER_SHA256",
+    "notes": "Release notes shown inside RED RAM.",
+    "required": false
+  },
+  "ad": {
+    "enabled": false,
+    "sponsor": "Sponsor name",
+    "title": "Optional online advertisement",
+    "text": "This slot disappears completely when disabled or offline.",
+    "imageUrl": null,
+    "clickUrl": "https://example.com/"
+  }
+}
