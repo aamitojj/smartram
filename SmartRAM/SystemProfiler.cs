@@ -20,19 +20,22 @@ public static class SystemProfiler {
 public record BenchResult(double WriteMbps,double ReadMbps);
 public static class StorageBenchmark {
  public static async Task<BenchResult> RunAsync(){
-  var path=Path.Combine(Path.GetTempPath(),"smartram-bench.tmp"); const int size=64*1024*1024; byte[] buf=new byte[1024*1024]; new Random(42).NextBytes(buf);
-  var sw=Stopwatch.StartNew(); await using(var fs=new FileStream(path,FileMode.Create,FileAccess.Write,FileShare.None,buf.Length,FileOptions.SequentialScan|FileOptions.WriteThrough)){for(int i=0;i<64;i++)await fs.WriteAsync(buf); await fs.FlushAsync();} sw.Stop(); double w=64/sw.Elapsed.TotalSeconds;
-  sw.Restart(); await using(var fs=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read,buf.Length,FileOptions.SequentialScan)){while(await fs.ReadAsync(buf)>0){}} sw.Stop(); double r=64/sw.Elapsed.TotalSeconds; try{File.Delete(path);}catch{} return new(w,r);
+  var path=Path.Combine(Path.GetTempPath(),"redram-bench.tmp"); const int size=64*1024*1024; byte[] buf=new byte[1024*1024]; new Random(42).NextBytes(buf);
+  try{
+   var root=Path.GetPathRoot(path)!;var di=new DriveInfo(root);if(di.AvailableFreeSpace<512L*1024*1024)throw new InvalidOperationException("Benchmark blocked because the temporary drive has less than 512 MB free.");
+   var sw=Stopwatch.StartNew(); await using(var fs=new FileStream(path,FileMode.Create,FileAccess.Write,FileShare.None,buf.Length,FileOptions.SequentialScan|FileOptions.WriteThrough)){for(int i=0;i<64;i++)await fs.WriteAsync(buf); await fs.FlushAsync();} sw.Stop(); double w=64/sw.Elapsed.TotalSeconds;
+   sw.Restart(); await using(var fs=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read,buf.Length,FileOptions.SequentialScan)){while(await fs.ReadAsync(buf)>0){}} sw.Stop(); return new(w,64/sw.Elapsed.TotalSeconds);
+  }finally{try{if(File.Exists(path))File.Delete(path);}catch{}}
  }
 }
 public record Recommendation(string Title,string Detail,double SuggestedGb);
 public static class RecommendationEngine {
  public static Recommendation Build(PcProfile p,BenchResult? b){
   if(p.FreePercent<10)return new("Free disk space first","System drive has less than 10% free space. SmartRAM will not recommend a larger pagefile until more storage is available.",0);
-  if(p.RamGb>=32)return new("Windows-managed memory recommended","This PC already has substantial physical RAM. SmartRAM recommends monitoring first and changing virtual memory only if measured commit pressure requires it.",0);
+  if(p.RamGb>=32)return new("Windows-managed memory recommended","This PC already has substantial physical RAM. RED RAM recommends monitoring first and changing virtual memory only if measured commit pressure requires it.",0);
   double target=p.RamGb<=4?Math.Min(16,p.FreeGb*.10):p.RamGb<=8?Math.Min(24,p.FreeGb*.12):Math.Min(16,p.FreeGb*.08);
   if(b is {ReadMbps:<150})return new("Hardware upgrade preferred","Storage appears relatively slow for heavy paging. Keep Windows pagefile enabled; additional physical RAM is likely the better upgrade.",0);
   if(target<4)return new("Keep Windows defaults","Free storage is too limited for SmartRAM to recommend a larger SSD-backed allocation safely.",0);
-  return new("Good candidate for adaptive virtual memory",$"Based on {p.RamGb:F0} GB RAM, {p.DiskKind}, {p.FreeGb:F0} GB free storage{(b is null?"":$" and measured {b.ReadMbps:F0} MB/s sequential read")}, SmartRAM can test up to about {target:F0} GB of virtual-memory capacity. This increases memory headroom, not physical RAM speed.",Math.Round(target));
+  return new("Good candidate for adaptive virtual memory",$"Based on {p.RamGb:F0} GB RAM, {p.DiskKind}, {p.FreeGb:F0} GB free storage{(b is null?"":$" and measured {b.ReadMbps:F0} MB/s sequential read")}, RED RAM can test up to about {target:F0} GB of virtual-memory capacity. This increases memory headroom, not physical RAM speed.",Math.Round(target));
  }
 }

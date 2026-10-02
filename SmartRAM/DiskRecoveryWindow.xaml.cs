@@ -4,18 +4,41 @@ using System.Windows;
 
 namespace SmartRAM;
 
+public enum RecoveryUiMode { Automatic, DeletedFiles, InaccessibleDisk, DiskImage }
+
 public partial class DiskRecoveryWindow : Window
 {
     CancellationTokenSource? cts;
     DiskRecoveryAssessment? assessment;
 
-    public DiskRecoveryWindow()
+    readonly RecoveryUiMode mode;
+
+    public DiskRecoveryWindow() : this(RecoveryUiMode.Automatic) { }
+
+    public DiskRecoveryWindow(RecoveryUiMode mode)
     {
+        this.mode = mode;
         InitializeComponent();
         DriveBox.ItemsSource = DiskRecoveryEngine.CandidateDrives();
         if (DriveBox.Items.Count > 0) DriveBox.SelectedIndex = 0;
         SimpleMode.Checked += (_, _) => AdvancedPanel.Visibility = Visibility.Collapsed;
         SimpleMode.Unchecked += (_, _) => AdvancedPanel.Visibility = Visibility.Visible;
+        Loaded += (_, _) => ConfigureMode();
+    }
+
+    void ConfigureMode()
+    {
+        switch (mode)
+        {
+            case RecoveryUiMode.DeletedFiles:
+                Title = "RED RAM · Deleted File Recovery"; Headline.Text = "Deleted File Recovery"; Details.Text = "Choose the source, then Recover named + carved files. RED RAM requires a destination on another physical disk."; Status.Text = "Deleted-file mode · source stays read-only during recovery."; ScanButton.Visibility = Visibility.Collapsed; ImageButton.Visibility = Visibility.Collapsed; FilesButton.Content = "Choose Destination & Recover Files"; SimpleMode.IsChecked = true; break;
+            case RecoveryUiMode.InaccessibleDisk:
+                Title = "RED RAM · Inaccessible / RAW Disk"; Headline.Text = "Repair Inaccessible Disk"; Details.Text = "RED RAM diagnoses first. A metadata write is allowed only when the replacement structure is independently validated; otherwise use imaging or file recovery."; Status.Text = "Select the inaccessible drive, then run validated automatic diagnosis."; FilesButton.Visibility = Visibility.Collapsed; SimpleMode.IsChecked = true; break;
+            case RecoveryUiMode.DiskImage:
+                Title = "RED RAM · Create Recovery Image"; Headline.Text = "Create Disk Image"; Details.Text = "Create a read-only rescue image on another physical disk. Existing partial images can resume where supported."; Status.Text = "Select the source, then Create Image."; ScanButton.Visibility = Visibility.Collapsed; FilesButton.Visibility = Visibility.Collapsed; ImageButton.Content = "Choose Destination & Create Image"; SimpleMode.IsChecked = true; break;
+            default:
+                Title = "RED RAM · Automatic Disk Rescue"; Status.Text = "Select a drive, then run automatic recovery. Diagnosis is read-only before any validated repair."; break;
+        }
     }
 
     async void Scan_Click(object s, RoutedEventArgs e)

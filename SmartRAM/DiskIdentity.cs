@@ -50,7 +50,7 @@ public static class DiskIdentity
         if (string.Equals(destRoot.TrimEnd('\\'), sourceDrive.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)) return true;
         var src = Identify(sourceDrive);
         var dst = Identify(destRoot);
-        if (!src.Native || !dst.Native || src.Extents.Count == 0 || dst.Extents.Count == 0) return false;
+        if (!src.Native || !dst.Native || src.Extents.Count == 0 || dst.Extents.Count == 0) return true;
         return src.Extents.Select(e => e.DiskNumber).Intersect(dst.Extents.Select(e => e.DiskNumber)).Any();
     }
 
