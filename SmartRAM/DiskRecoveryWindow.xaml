@@ -33,6 +33,6 @@
       </StackPanel>
     </ScrollViewer>
   </Border>
-  <TextBlock Grid.Row="4" x:Name="Status" Foreground="#E7C4C4" Text="Select a drive, keep Simple Mode on, then run automatic recovery."/>
+  <StackPanel Grid.Row="4"><ProgressBar x:Name="Progress" Height="8" Minimum="0" Maximum="100"/><TextBlock x:Name="ProgressText" Foreground="#B7C9DB" Margin="0,5,0,3" Text="Idle"/><TextBlock x:Name="Status" Foreground="#E7C4C4" TextWrapping="Wrap" Text="Select a drive, keep Simple Mode on, then run automatic recovery."/></StackPanel>
 </Grid>
 </Window>

@@ -9,8 +9,8 @@ public static class NtfsDeletedFileRecovery
     public static async Task<FileRecoveryResult> RecoverNamedDeletedAsync(string drive, string destination, IProgress<RecoveryProgress>? progress, CancellationToken ct)
     {
         var root = Path.GetPathRoot(Path.GetFullPath(destination));
-        if (string.Equals(root, drive.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase))
-            return new(false, "Named recovery refused: destination is the source volume.", 0, 0);
+        if (string.Equals(root, drive.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase) || DiskIdentity.SamePhysicalDisk(drive, destination))
+            return new(false, "Named recovery refused: destination must be proven to be on a different physical disk.", 0, 0);
         var folder = Path.Combine(destination, "NTFS-Deleted");
         Directory.CreateDirectory(folder);
         try

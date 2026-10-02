@@ -16,10 +16,10 @@ public abstract class RedRamToolWindow : Window
     protected readonly TextBlock Status = new(){Foreground=Brushes.LightGray,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,12,0,0)};
     protected RedRamToolWindow(string title,string subtitle,double width=980,double height=720)
     {
-        Title="RED RAM · "+title; Width=width; Height=height; MinWidth=760; MinHeight=560; Background=new SolidColorBrush(Color.FromRgb(7,9,15)); WindowStartupLocation=WindowStartupLocation.CenterOwner;
+        Title="RED RAM · "+title; Width=width; Height=height; MinWidth=640; MinHeight=500; SizeToContent=SizeToContent.Manual; Background=new SolidColorBrush(Color.FromRgb(7,9,15)); WindowStartupLocation=WindowStartupLocation.CenterOwner; MaxWidth=SystemParameters.WorkArea.Width; MaxHeight=SystemParameters.WorkArea.Height;
         var root=new Grid{Margin=new Thickness(22)}; root.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});root.RowDefinitions.Add(new RowDefinition());root.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
         var head=new StackPanel(); head.Children.Add(new TextBlock{Text=title,Foreground=Brushes.White,FontSize=28,FontWeight=FontWeights.Bold});head.Children.Add(new TextBlock{Text=subtitle,Foreground=new SolidColorBrush(Color.FromRgb(180,190,205)),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,4,0,14)});
-        root.Children.Add(head);
+        var back=Btn("← Back / Home",(s,e)=>Close());back.HorizontalAlignment=HorizontalAlignment.Left;head.Children.Add(back);root.Children.Add(head);
         var scroll=new ScrollViewer{VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Content=Body};Grid.SetRow(scroll,1);root.Children.Add(scroll);
         Grid.SetRow(Status,2);root.Children.Add(Status);Content=root;
     }

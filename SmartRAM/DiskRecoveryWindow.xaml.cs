@@ -91,7 +91,7 @@ public partial class DiskRecoveryWindow : Window
             var basic = DiskRecoveryEngine.InspectPartitionStructures(drive);
             var gpt = AdvancedRecoveryEngine.InspectGpt(drive);
             var mbr = AdvancedRecoveryEngine.InspectMbr(drive);
-            var progress = new Progress<RecoveryProgress>(p => Status.Text = p.Stage);
+            var progress = new Progress<RecoveryProgress>(p => UpdateProgress(p));
             var hits = await AdvancedRecoveryEngine.DeepPartitionScanAsync(drive, progress, cts.Token);
             var sb = new StringBuilder();
             sb.AppendLine(basic.Summary);
@@ -129,7 +129,7 @@ public partial class DiskRecoveryWindow : Window
         cts?.Cancel();
         cts = new();
         SetBusy(true);
-        var p = new Progress<RecoveryProgress>(x => Status.Text = x.Stage);
+        var p = new Progress<RecoveryProgress>(x => UpdateProgress(x));
         _ = RunFilesAsync(drive, recoveryFolder, p, cts.Token);
     }
 
@@ -163,7 +163,7 @@ public partial class DiskRecoveryWindow : Window
         cts?.Cancel();
         cts = new();
         SetBusy(true);
-        var progress = new Progress<RecoveryProgress>(p => Status.Text = p.Stage);
+        var progress = new Progress<RecoveryProgress>(p => UpdateProgress(p));
         _ = RunImageAsync(drive, dlg.FileName, progress, cts.Token);
     }
 
@@ -178,6 +178,14 @@ public partial class DiskRecoveryWindow : Window
         }
         catch (Exception ex) { Output.Text = ex.Message; Status.Text = "Imaging stopped safely."; }
         finally { SetBusy(false); }
+    }
+
+    void UpdateProgress(RecoveryProgress p)
+    {
+        Progress.IsIndeterminate = p.TotalBytes <= 0;
+        if (p.TotalBytes > 0) Progress.Value = Math.Clamp(p.BytesProcessed * 100d / p.TotalBytes, 0, 100);
+        ProgressText.Text = p.TotalBytes > 0 ? $"{p.Stage} · {p.BytesProcessed/1048576d:F0}/{p.TotalBytes/1048576d:F0} MB · read errors {p.ReadErrors}" : p.Stage;
+        Status.Text = p.Stage;
     }
 
     void Cancel_Click(object s, RoutedEventArgs e)
@@ -203,6 +211,7 @@ public partial class DiskRecoveryWindow : Window
         FilesButton.IsEnabled = !busy;
         StructureButton.IsEnabled = !busy;
         CancelButton.IsEnabled = busy;
+        if (!busy) Progress.IsIndeterminate = false;
     }
 
     protected override void OnClosed(EventArgs e)
